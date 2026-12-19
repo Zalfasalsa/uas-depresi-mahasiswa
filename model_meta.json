@@ -1,0 +1,107 @@
+{
+  "best_model": "XGBoost",
+  "best_params": {
+    "Random Forest": {
+      "n_estimators": 300,
+      "min_samples_split": 2,
+      "min_samples_leaf": 2,
+      "max_features": "sqrt",
+      "max_depth": 20
+    },
+    "XGBoost": {
+      "subsample": 0.8,
+      "n_estimators": 200,
+      "max_depth": 6,
+      "learning_rate": 0.05,
+      "colsample_bytree": 0.8
+    }
+  },
+  "metrics": [
+    {
+      "Model": "Random Forest",
+      "Tahap": "Baseline",
+      "Akurasi": 0.9888,
+      "Precision": 0.9957,
+      "Recall": 0.9625,
+      "F1-Score": 0.9788,
+      "ROC-AUC": 0.9985
+    },
+    {
+      "Model": "XGBoost",
+      "Tahap": "Baseline",
+      "Akurasi": 0.9966,
+      "Precision": 1.0,
+      "Recall": 0.9875,
+      "F1-Score": 0.9937,
+      "ROC-AUC": 0.9988
+    },
+    {
+      "Model": "Random Forest",
+      "Tahap": "Tuned",
+      "Akurasi": 0.9888,
+      "Precision": 0.9915,
+      "Recall": 0.9667,
+      "F1-Score": 0.9789,
+      "ROC-AUC": 0.9984
+    },
+    {
+      "Model": "XGBoost",
+      "Tahap": "Tuned",
+      "Akurasi": 0.9944,
+      "Precision": 0.9958,
+      "Recall": 0.9833,
+      "F1-Score": 0.9895,
+      "ROC-AUC": 0.9995
+    }
+  ],
+  "cv": [
+    {
+      "Model": "Random Forest",
+      "Akurasi (mean)": 0.9872,
+      "Akurasi (std)": 0.0063,
+      "F1 (mean)": 0.9757,
+      "F1 (std)": 0.0122,
+      "ROC-AUC (mean)": 0.9986
+    },
+    {
+      "Model": "XGBoost",
+      "Akurasi (mean)": 0.9924,
+      "Akurasi (std)": 0.0036,
+      "F1 (mean)": 0.9857,
+      "F1 (std)": 0.0069,
+      "ROC-AUC (mean)": 0.9992
+    }
+  ],
+  "feature_importance": {
+    "Random Forest": {
+      "Health_condition": 0.67379,
+      "CGPA": 0.04802,
+      "Relationship_status_Single": 0.048,
+      "Relationship_status_In a Relationship": 0.03801,
+      "Cost_without_study": 0.03769,
+      "Current_semester": 0.02768,
+      "friend_circle_Yes": 0.02527,
+      "Age": 0.01929,
+      "Family_background": 0.01355,
+      "Marital_status_Unmarried": 0.01251
+    },
+    "XGBoost": {
+      "Health_condition": 0.4950700104236603,
+      "Relationship_status_Single": 0.13157999515533447,
+      "Relationship_status_In a Relationship": 0.053769998252391815,
+      "friend_circle_Yes": 0.04859999939799309,
+      "Marital_status_Married": 0.029079999774694443,
+      "Marital_status_Unmarried": 0.02522999979555607,
+      "Current_semester": 0.023749999701976776,
+      "CGPA": 0.02321000024676323,
+      "Family_background": 0.02232999913394451,
+      "Gender_Male": 0.015060000121593475
+    }
+  },
+  "train_time": {
+    "Random Forest (baseline)": 0.42,
+    "XGBoost (baseline)": 0.11,
+    "Random Forest (tuned)": 47.22,
+    "XGBoost (tuned)": 10.14
+  }
+}
