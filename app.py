@@ -1,4 +1,5 @@
 import json
+from pathlib import Path
 import joblib
 import pandas as pd
 import streamlit as st
@@ -7,14 +8,57 @@ import plotly.graph_objects as go
 
 st.set_page_config(page_title="Klasifikasi Depresi Mahasiswa: RF vs XGBoost", page_icon="🧠", layout="wide")
 
-@st.cache_resource
+BASE = Path(__file__).resolve().parent
+NEEDED = ["model_meta.json", "Student_Depression_Dataset.csv"]
+missing = [f for f in NEEDED if not (BASE / f).exists()]
+if missing:
+    st.error("File berikut tidak ditemukan di folder yang sama dengan app.py: " + ", ".join(missing))
+    st.info("Letakkan semua file ini dalam SATU folder bersama app.py. File model (.joblib) dan model_meta.json "
+            "dihasilkan dengan menjalankan notebook sampai bagian 7 (Simpan Model).")
+    st.stop()
+
+def build_models(data, params):
+    """Latih ulang RF & XGBoost dengan preprocessing + hyperparameter yang sama seperti di notebook."""
+    from sklearn.compose import ColumnTransformer
+    from sklearn.ensemble import RandomForestClassifier
+    from sklearn.model_selection import train_test_split
+    from sklearn.pipeline import Pipeline
+    from sklearn.preprocessing import MinMaxScaler, OneHotEncoder, OrdinalEncoder
+    from xgboost import XGBClassifier
+    y = (data["Depression"] == "Yes").astype(int)
+    X = data.drop(columns="Depression")
+    def make_pre():
+        return ColumnTransformer([
+            ("ord", OrdinalEncoder(categories=[["Critical", "Abnormal", "Normal", "Good"],
+                                               ["Lower Middle class", "Middle class", "Rich class"]]),
+             ["Health_condition", "Family_background"]),
+            ("nom", OneHotEncoder(handle_unknown="ignore", drop="if_binary"),
+             ["Gender", "Relationship_status", "Marital_status", "Living_style", "friend_circle", "Home_division"]),
+            ("num", MinMaxScaler(), ["Age", "Current_semester", "CGPA", "Cost_without_study"])])
+    X_tr, _, y_tr, _ = train_test_split(X, y, test_size=0.2, stratify=y, random_state=42)
+    spw = (y_tr == 0).sum() / (y_tr == 1).sum()
+    rf = Pipeline([("pre", make_pre()), ("clf", RandomForestClassifier(
+        class_weight="balanced", random_state=42, n_jobs=-1, **params.get("Random Forest", {})))])
+    xgb = Pipeline([("pre", make_pre()), ("clf", XGBClassifier(
+        scale_pos_weight=spw, eval_metric="logloss", random_state=42, n_jobs=-1, **params.get("XGBoost", {})))])
+    return {"Random Forest": rf.fit(X_tr, y_tr), "XGBoost": xgb.fit(X_tr, y_tr)}
+
+@st.cache_resource(show_spinner="Menyiapkan model...")
 def load_models():
-    return {"Random Forest": joblib.load("model_random_forest.joblib"),
-            "XGBoost": joblib.load("model_xgboost.joblib")}, json.load(open("model_meta.json"))
+    meta = json.load(open(BASE / "model_meta.json"))
+    try:
+        models = {"Random Forest": joblib.load(BASE / "model_random_forest.joblib"),
+                  "XGBoost": joblib.load(BASE / "model_xgboost.joblib")}
+        for m in models.values():          # uji cepat: pastikan model benar-benar bisa dipakai
+            m.predict_proba(pd.read_csv(BASE / "Student_Depression_Dataset.csv").drop(columns="Depression").head(2))
+    except Exception:
+        # versi library di server berbeda dari saat model disimpan -> latih ulang dari CSV
+        models = build_models(pd.read_csv(BASE / "Student_Depression_Dataset.csv"), meta["best_params"])
+    return models, meta
 
 @st.cache_data
 def load_data():
-    return pd.read_csv("Student_Depression_Dataset.csv")
+    return pd.read_csv(BASE / "Student_Depression_Dataset.csv")
 
 models, meta = load_models()
 df = load_data()
