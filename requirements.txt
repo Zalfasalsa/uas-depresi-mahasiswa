@@ -1,8 +1,6 @@
-streamlit>=1.40
+streamlit>=1.50
 pandas
-numpy
-scikit-learn
-xgboost
 joblib
 plotly
-openpyxl
+scikit-learn
+xgboost
