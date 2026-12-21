@@ -1,4 +1,11 @@
-
+"""
+Klasifikasi Depresi Mahasiswa - Random Forest vs XGBoost
+Tampilan baru. Membutuhkan file berikut di folder yang sama:
+  - model_random_forest.joblib
+  - model_xgboost.joblib
+  - model_meta.json
+  - Student_Depression_Dataset.csv   (opsional, untuk tab Eksplorasi Data)
+"""
 import json
 from pathlib import Path
 
@@ -8,8 +15,13 @@ import pandas as pd
 import plotly.express as px
 import plotly.graph_objects as go
 import streamlit as st
+from sklearn.compose import ColumnTransformer
+from sklearn.ensemble import RandomForestClassifier
 from sklearn.metrics import auc, confusion_matrix, roc_curve
 from sklearn.model_selection import train_test_split
+from sklearn.pipeline import Pipeline
+from sklearn.preprocessing import MinMaxScaler, OneHotEncoder, OrdinalEncoder
+from xgboost import XGBClassifier
 
 st.set_page_config(page_title="Klasifikasi Depresi Mahasiswa", page_icon="🧠", layout="wide")
 
@@ -115,14 +127,41 @@ def pretty_feat(name: str) -> str:
 
 
 # ---- Muat model, metadata, data -----------------------------------------
+NUM_COLS = ["Age", "Current_semester", "CGPA", "Cost_without_study"]
+ORD_ORDER = [["Critical", "Abnormal", "Normal", "Good"], ["Lower Middle class", "Middle class", "Rich class"]]
+
+
+def retrain(name, df, params):
+    """Latih ulang model dengan pipeline dan split yang sama seperti notebook."""
+    pre = ColumnTransformer([
+        ("ord", OrdinalEncoder(categories=ORD_ORDER), ORD_COLS),
+        ("nom", OneHotEncoder(handle_unknown="ignore", drop="if_binary"), NOM_COLS),
+        ("num", MinMaxScaler(), NUM_COLS)])
+    y = (df["Depression"] == "Yes").astype(int)
+    X = df.drop(columns="Depression")
+    Xtr, _, ytr, _ = train_test_split(X, y, test_size=0.2, stratify=y, random_state=RS)
+    if name == "Random Forest":
+        clf = RandomForestClassifier(class_weight="balanced", random_state=RS, n_jobs=-1, **params)
+    else:
+        spw = (ytr == 0).sum() / (ytr == 1).sum()
+        clf = XGBClassifier(scale_pos_weight=spw, eval_metric="logloss", random_state=RS, n_jobs=-1, **params)
+    return Pipeline([("pre", pre), ("clf", clf)]).fit(Xtr, ytr)
+
+
 @st.cache_resource(show_spinner="Memuat model...")
 def load_models():
-    out = {}
+    out, retrained = {}, False
     for name, f in [("Random Forest", "model_random_forest.joblib"), ("XGBoost", "model_xgboost.joblib")]:
         p = BASE / f
-        if p.exists():
+        try:
             out[name] = joblib.load(p)
-    return out
+        except Exception:  # versi scikit-learn/xgboost berbeda atau file hilang
+            df = load_data()
+            if df is None:
+                continue
+            out[name] = retrain(name, df, load_meta().get("best_params", {}).get(name, {}))
+            retrained = True
+    return out, retrained
 
 
 @st.cache_data
@@ -164,11 +203,11 @@ def style_fig(fig, h=360):
     return fig
 
 
-models, meta, data = load_models(), load_meta(), load_data()
+(models, retrained), meta, data = load_models(), load_meta(), load_data()
 
 if not models:
-    st.error("File model tidak ditemukan. Pastikan model_random_forest.joblib dan model_xgboost.joblib "
-             "berada satu folder dengan app.py.")
+    st.error("Model tidak bisa dimuat. Pastikan file .joblib cocok dengan versi library, atau sertakan "
+             "Student_Depression_Dataset.csv dan model_meta.json agar model bisa dilatih ulang.")
     st.stop()
 
 best = meta.get("best_model", next(iter(models)))
@@ -192,6 +231,9 @@ Aplikasi ini dibuat untuk keperluan akademik dan <b>bukan alat diagnosis medis</
 <div class="chips">{''.join(chips)}</div>
 </div>
 """)
+
+if retrained:
+    st.caption("Model dilatih ulang otomatis dari dataset karena file .joblib tidak cocok dengan versi library di server.")
 
 tab_pred, tab_eda, tab_cmp = st.tabs(["Prediksi", "Eksplorasi Data", "Perbandingan Model"])
 
