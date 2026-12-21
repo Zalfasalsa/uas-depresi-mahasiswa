@@ -1,11 +1,4 @@
-"""
-Klasifikasi Depresi Mahasiswa - Random Forest vs XGBoost
-Tampilan baru. Membutuhkan file berikut di folder yang sama:
-  - model_random_forest.joblib
-  - model_xgboost.joblib
-  - model_meta.json
-  - Student_Depression_Dataset.csv   (opsional, untuk tab Eksplorasi Data)
-"""
+
 import json
 from pathlib import Path
 
@@ -231,9 +224,6 @@ Aplikasi ini dibuat untuk keperluan akademik dan <b>bukan alat diagnosis medis</
 <div class="chips">{''.join(chips)}</div>
 </div>
 """)
-
-if retrained:
-    st.caption("Model dilatih ulang otomatis dari dataset karena file .joblib tidak cocok dengan versi library di server.")
 
 tab_pred, tab_eda, tab_cmp = st.tabs(["Prediksi", "Eksplorasi Data", "Perbandingan Model"])
 
